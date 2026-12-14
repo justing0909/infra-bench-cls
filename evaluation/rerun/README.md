@@ -36,7 +36,9 @@ Replaces the per-model Colab notebooks for the revision. Spec and reasoning:
    ```
 4. **Size the matrix** from the smoke-test epoch times, trim with `matrix.py` flags
    (e.g. `--fraction-modes ft`), then submit:
-   `sbatch --array=0-N%8 evaluation/rerun/hopper/run_array.slurm`
+   `sbatch --array=0-N%8 evaluation/rerun/hopper/run_array.slurm` — but Hopper's gpu QOS
+   allows only 40 queued jobs per user, so for more than 40 runs feed them in chunks
+   from tmux: `MAIL=you@gmu.edu bash evaluation/rerun/hopper/submit_chunks.sh`
 
 **Pulling updates on Hopper:** with the conda env active, `git pull` fails with an
 OpenSSL "symbol lookup error" (the env's libraries clash with system git). Use
