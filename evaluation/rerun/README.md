@@ -26,6 +26,8 @@ Replaces the per-model Colab notebooks for the revision. Spec and reasoning:
 3. **Smoke test** one run per model family (2 epochs, 64 tiles): catches import,
    memory and data errors in minutes, and the logs give per-epoch times.
    ```
+   module load gnu10/10.3.0-ya miniconda3/22.11.1-gy
+   conda activate /home/$USER/envs/infrabench_rerun
    python -m evaluation.rerun.matrix --out evaluation/rerun/matrix.csv
    SMOKE=1 sbatch --array=$(python -m evaluation.rerun.matrix --smoke-indices) evaluation/rerun/hopper/run_array.slurm
    ```
