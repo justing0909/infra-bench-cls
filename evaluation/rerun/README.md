@@ -21,6 +21,7 @@ Replaces the per-model Colab notebooks for the revision. Spec and reasoning:
    ```
    git clone https://github.com/justing0909/infra-bench-cls.git && cd infra-bench-cls
    tar xf ~/infrabench_rerun_data.tar
+   export HF_TOKEN=hf_...   # DINOv3 is gated: accept its licence on Hugging Face first
    bash evaluation/rerun/hopper/setup_env.sh
    ```
 3. **Smoke test** one run per model family (2 epochs, 64 tiles): catches import,
@@ -29,6 +30,7 @@ Replaces the per-model Colab notebooks for the revision. Spec and reasoning:
    module load gnu10/10.3.0-ya miniconda3/22.11.1-gy
    conda activate /home/$USER/envs/infrabench_rerun
    python -m evaluation.rerun.matrix --out evaluation/rerun/matrix.csv
+   mkdir -p logs   # Slurm opens the log file before the job's own mkdir runs
    SMOKE=1 sbatch --array=$(python -m evaluation.rerun.matrix --smoke-indices) evaluation/rerun/hopper/run_array.slurm
    ```
 4. **Size the matrix** from the smoke-test epoch times, trim with `matrix.py` flags
