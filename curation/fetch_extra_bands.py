@@ -17,8 +17,11 @@ to the tile's grid (the stored tile's height and width), `clip(DN/10000*255)`
 to uint8. The L2A BOA_ADD_OFFSET is left in, like the stored bands; the
 evaluation loader removes it using the recorded processing baseline.
 
-Output: one (5, H, W) uint8 array per tile in data/curated_datasets/extra_bands_v1/,
-band order EXTRA_BANDS. Resumes by skipping tiles already written.
+It also saves ESA's 8-bit true-colour image (the `visual` asset), which is what
+SatlasPretrain's Sentinel-2 model takes as its RGB input.
+
+Output: one (8, H, W) uint8 array per tile in data/curated_datasets/extra_bands_v1/,
+channel order CHANNELS. Resumes by skipping tiles already written.
 
     python -m curation.fetch_extra_bands --workers 3
 """
@@ -34,10 +37,11 @@ import numpy as np
 import pandas as pd
 
 from .paths import CURATED_DIR, REPO_ROOT, SPLIT_ARTIFACT
-from .stac_imagery import _normalize_array, _windowed_read
+from .stac_imagery import _normalize_array, _windowed_read, _windowed_read_multiband
 
 warnings.filterwarnings("ignore")
 EXTRA_BANDS = ["B01", "B05", "B06", "B07", "B09"]
+CHANNELS = EXTRA_BANDS + ["TCI_R", "TCI_G", "TCI_B"]   # order of the saved array
 OUT = CURATED_DIR / "extra_bands_v1"
 SCENES = REPO_ROOT / "evaluation" / "analysis" / "imagery_dates" / "scene_dates.csv"
 
@@ -57,15 +61,21 @@ def tile_records(asset_ids: set) -> dict:
 
 
 def extra_bands(item, bbox, shape) -> np.ndarray:
+    """(8, H, W) uint8: EXTRA_BANDS scaled like the stored bands, then ESA's
+    8-bit true-colour image (the `visual` asset, TCI R, G, B) unchanged."""
     import cv2
     h, w = shape
-    bands = []
-    for b in EXTRA_BANDS:
-        data = _windowed_read(item.assets[b].href, bbox).astype(np.float32)
-        if data.shape != (h, w):
-            data = cv2.resize(data, (w, h), interpolation=cv2.INTER_LINEAR)
-        bands.append(data)
-    return _normalize_array(np.stack(bands), "sentinel2_ms")
+
+    def fit(data):
+        data = data.astype(np.float32)
+        return data if data.shape == (h, w) else cv2.resize(data, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    bands = [fit(_windowed_read(item.assets[b].href, bbox)) for b in EXTRA_BANDS]
+    spectral = _normalize_array(np.stack(bands), "sentinel2_ms")
+    # Satlas S2 takes ESA's TCI (reflectance x ~1016, saturating at 0.25) as its
+    # RGB; reading it beats rebuilding it from bands quantised for a 0-1 range
+    tci = np.stack([fit(c) for c in _windowed_read_multiband(item.assets["visual"].href, bbox)[:3]])
+    return np.concatenate([spectral, np.clip(np.rint(tci), 0, 255).astype(np.uint8)])
 
 
 def main(workers: int = 3, limit: int = None):
