@@ -38,6 +38,10 @@ Replaces the per-model Colab notebooks for the revision. Spec and reasoning:
    (e.g. `--fraction-modes ft`), then submit:
    `sbatch --array=0-N%8 evaluation/rerun/hopper/run_array.slurm`
 
+**Pulling updates on Hopper:** with the conda env active, `git pull` fails with an
+OpenSSL "symbol lookup error" (the env's libraries clash with system git). Use
+`env -u LD_LIBRARY_PATH git pull`.
+
 Results land in `/scratch/$USER/infrabench_rerun/runs/<run>/` and the small files
 are copied to `/home/$USER/infrabench_rerun_results/` (scratch purges after 90 days).
 Resubmitting an array skips finished runs and resumes unfinished ones.

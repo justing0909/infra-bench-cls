@@ -24,6 +24,10 @@ CACHE=${RERUN_CACHE:-/home/$USER/.cache/infrabench_rerun}
 RESULTS=${RERUN_RESULTS:-/scratch/$USER/infrabench_rerun/runs}
 KEEP=${RERUN_KEEP:-/home/$USER/infrabench_rerun_results}     # scratch purges after 90 days
 mkdir -p logs "$RESULTS" "$KEEP"
+# DataLoader workers' temp files on node-local disk: on the NFS home they can't
+# be deleted while open, which prints a harmless but noisy OSError at exit
+export TMPDIR="/tmp/${USER}_${SLURM_ARRAY_JOB_ID:-$SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}"
+mkdir -p "$TMPDIR"; trap 'rm -rf "$TMPDIR"' EXIT
 
 module load gnu10/10.3.0-ya miniconda3/22.11.1-gy
 eval "$(conda shell.bash hook)"

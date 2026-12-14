@@ -133,7 +133,9 @@ class OlmoEarth(nn.Module):
         from olmoearth_pretrain_minimal.olmoearth_pretrain_v1.utils.constants import Modality
         from olmoearth_pretrain_minimal.olmoearth_pretrain_v1.utils.datatypes import MaskedOlmoEarthSample, MaskValue
         self.track = track
-        self.net = load_model_from_id(ModelID.OLMOEARTH_V1_1_BASE, load_weights=True)
+        # keep only the encoder: the checkpoint also carries the pretraining decoder
+        # (29.5M) and a frozen EMA target encoder (114M) that classification never uses
+        self.encoder = load_model_from_id(ModelID.OLMOEARTH_V1_1_BASE, load_weights=True).encoder
         self.normalizer, self.modality = Normalizer(std_multiplier=2.0), Modality.SENTINEL2_L2A
         self.sample_cls, self.missing = MaskedOlmoEarthSample, MaskValue.MISSING.value
         # band sets in OlmoEarth order: [B02,B03,B04,B08], [B05,B06,B07,B8A,B11,B12], [B01,B09]
@@ -150,7 +152,7 @@ class OlmoEarth(nn.Module):
             mask[..., 1:] = self.missing
         sample = self.sample_cls(timestamps=batch["timestamp"].unsqueeze(1).long(),
                                  sentinel2_l2a=arr, sentinel2_l2a_mask=mask)
-        return self.net.encoder(sample, patch_size=8)["project_aggregated"]
+        return self.encoder(sample, patch_size=8)["project_aggregated"]
 
 
 class DINOv3(nn.Module):
