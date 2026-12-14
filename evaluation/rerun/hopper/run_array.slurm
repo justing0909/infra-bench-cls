@@ -14,7 +14,7 @@
 #SBATCH --gres=gpu:3g.40gb:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=48G
-#SBATCH --time=0-08:00:00
+#SBATCH --time=0-12:00:00
 #SBATCH --output=logs/%x_%A_%a.out
 
 set -euo pipefail
@@ -38,7 +38,7 @@ print(f"--model {r.model} --track {r.track} --mode {r['mode']} --design {r.desig
 EOF
 )
 EXTRA=""
-[ "${SMOKE:-0}" = "1" ] && EXTRA="--epochs 2 --limit 64" && RESULTS="$RESULTS/smoke"
+[ "${SMOKE:-0}" = "1" ] && EXTRA="--epochs 2 --limit 64" && RESULTS="$RESULTS/smoke" && KEEP="$KEEP/smoke"
 echo "task $SLURM_ARRAY_TASK_ID on $(hostname): $ROW $EXTRA"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
 

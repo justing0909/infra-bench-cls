@@ -21,6 +21,8 @@ Recipes are the v1 notebooks' (evaluation/<model>/{lp,ft}_1.0x.ipynb):
                 5% warmup (the v1 ResNet-18 baseline's LR)
 All: class-weighted cross-entropy (inverse frequency, capped at 10); the epoch
 with the best validation macro-F1 is kept and evaluated on the test set(s).
+On GPU every forward pass runs under bfloat16 autocast (weights and optimizer
+stay float32; no loss scaling needed with bf16); --precision fp32 turns it off.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import math
 import re
 import time
 from collections import defaultdict
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -93,13 +96,21 @@ def warmup_cosine(optimizer, total_steps, warmup_steps):
     return torch.optim.lr_scheduler.LambdaLR(optimizer, f)
 
 
+def autocast(device, precision):
+    if device.type == "cuda" and precision == "bf16":
+        return torch.autocast("cuda", dtype=torch.bfloat16)
+    return nullcontext()
+
+
 @torch.no_grad()
-def predict(model_fn, loader, device):
+def predict(model_fn, loader, device, precision="fp32"):
     """-> (indices, labels, probs) over a loader; model_fn maps a batch to logits."""
     idx, ys, ps = [], [], []
     for batch in loader:
         batch = to_device(batch, device)
-        ps.append(torch.softmax(model_fn(batch), -1).float().cpu())
+        with autocast(device, precision):
+            logits = model_fn(batch)
+        ps.append(torch.softmax(logits.float(), -1).cpu())
         ys.append(batch["label"].cpu())
         idx.append(batch["index"].cpu())
     return torch.cat(idx).numpy(), torch.cat(ys).numpy(), torch.cat(ps).numpy()
@@ -166,7 +177,9 @@ def main(a):
                 with torch.no_grad():
                     for batch in loader(sp[split], False, cfg["batch"] * 4):
                         batch = to_device(batch, device)
-                        fs.append(model.backbone(batch).float().cpu()); ys.append(batch["label"].cpu())
+                        with autocast(device, a.precision):
+                            f = model.backbone(batch)
+                        fs.append(f.float().cpu()); ys.append(batch["label"].cpu())
                         idx.append(batch["index"].cpu())
                 torch.save({"idx": torch.cat(idx), "y": torch.cat(ys), "f": torch.cat(fs)}, fl)
             feats[split] = torch.load(fl)
@@ -193,6 +206,10 @@ def main(a):
         train_iter, eval_fn = (lambda: train_loader), model
         eval_loaders = {s: loader(sp[s], False, cfg["batch"] * 2) for s in ["val"] + test_sets}
 
+    n_all = sum(q.numel() for q in model.backbone.parameters())
+    n_train = sum(q.numel() for q in model.backbone.parameters() if q.requires_grad)
+    print(json.dumps({"backbone_params_m": round(n_all / 1e6, 1), "trainable_m": round(n_train / 1e6, 1),
+                      "precision": a.precision if device.type == "cuda" else "fp32", "device": str(device)}), flush=True)
     epochs = a.epochs or cfg["epochs"]
     ck = out / "checkpoint.pt"
     start, best, history = 0, (-1.0, -1), []
@@ -206,6 +223,8 @@ def main(a):
 
     for epoch in range(start, epochs):
         t0 = time.time()
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(device)
         if a.mode == "ft":
             model.train()
         else:
@@ -213,8 +232,9 @@ def main(a):
         total, n = 0.0, 0
         for batch in train_iter():
             batch = to_device(batch, device)
-            logits = model.head(batch["f"]) if a.mode == "lp" else model(batch)
-            loss = criterion(logits, batch["label"])
+            with autocast(device, a.precision):
+                logits = model.head(batch["f"]) if a.mode == "lp" else model(batch)
+            loss = criterion(logits.float(), batch["label"])
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             optimizer.step()
@@ -222,10 +242,11 @@ def main(a):
                 scheduler.step()
             total += loss.item() * len(batch["label"]); n += len(batch["label"])
         model.eval()
-        _, yv, pv = predict(eval_fn, eval_loaders["val"], device)
+        _, yv, pv = predict(eval_fn, eval_loaders["val"], device, a.precision)
         val = metrics(yv, pv, names)
+        peak = torch.cuda.max_memory_allocated(device) / 2**30 if device.type == "cuda" else 0.0
         history.append({"epoch": epoch, "train_loss": total / n, "val_macro_f1": val["macro_f1"],
-                        "val_acc": val["acc"], "seconds": time.time() - t0})
+                        "val_acc": val["acc"], "seconds": time.time() - t0, "peak_gb": round(peak, 2)})
         print(json.dumps(history[-1]), flush=True)
         if val["macro_f1"] > best[0]:
             best = (val["macro_f1"], epoch)
@@ -240,7 +261,7 @@ def main(a):
     result = {"run": run_name(a), "args": vars(a), "classes": names, "best_epoch": best[1],
               "best_val_macro_f1": best[0], "history": history, "n_train": len(sp["train"])}
     for split in test_sets + ["val"]:
-        idx, y, p = predict(eval_fn, eval_loaders[split], device)
+        idx, y, p = predict(eval_fn, eval_loaders[split], device, a.precision)
         ids = [sp[split][i] for i in idx]
         result[split] = metrics(y, p, names)
         pd.DataFrame({"asset_id": ids, "true": [names[i] for i in y], "pred": [names[i] for i in p.argmax(1)],
@@ -265,6 +286,7 @@ def parse(argv=None):
     p.add_argument("--limit", type=int, default=None, help="tiles per split, for smoke tests")
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--device", default=None)
+    p.add_argument("--precision", choices=["bf16", "fp32"], default="bf16", help="autocast dtype on GPU")
     p.add_argument("--croma-weights", default=None)
     return p.parse_args(argv)
 

@@ -26,7 +26,11 @@ from itertools import product
 import pandas as pd
 
 FMS_NATIVE = ["satlas_s2", "satlas_s1", "prithvi", "croma", "olmoearth", "dinov3"]
-FMS_RGB = ["satlas_s2", "prithvi", "croma", "olmoearth", "dinov3"]            # S1 and AlphaEarth can't take RGB
+# S1 and AlphaEarth can't take RGB. DINOv3's native input already is RGB (the
+# web checkpoint), so its rgb run would repeat its native one exactly (the smoke
+# test gave identical numbers): the analysis reuses the native DINOv3 rows.
+FMS_RGB = ["satlas_s2", "prithvi", "croma", "olmoearth"]
+RGB_REUSES_NATIVE = ["dinov3"]
 BASELINES_NATIVE = ["vitl_scratch", "rn50_scratch"]
 BASELINES_RGB = ["vitl_imagenet", "vitl_scratch", "rn50_imagenet", "rn50_scratch"]
 SEEDS = [314, 271, 161]
@@ -65,18 +69,22 @@ if __name__ == "__main__":
     p.add_argument("--include", default="native,rgb,fractions,hemisphere")
     p.add_argument("--smoke-indices", action="store_true",
                    help="print the rows for a smoke test: the first FT run of every (experiment, model), "
-                        "one LP run per track, and one hemisphere run")
+                        "one LP run per track, and one hemisphere run (matrix.csv is not rewritten)")
+    p.add_argument("--smoke-models", default=None, help="comma list: limit --smoke-indices to these models")
     a = p.parse_args()
     m = build(tuple(a.fraction_modes.split(",")),
               a.fraction_models.split(",") if a.fraction_models else None,
               tuple(a.include.split(",")))
-    m.to_csv(a.out, index_label="task")
-    if a.smoke_indices:
+    if a.smoke_indices:                            # indices into the matrix.csv already written
+        m = pd.read_csv(a.out, index_col="task")
         main = m[m.experiment.isin(["native", "rgb"])]
         pick = list(main[main["mode"] == "ft"].groupby(["experiment", "model"]).head(1).index)
         pick += list(main[main["mode"] == "lp"].groupby("experiment").head(1).index)
         pick += list(m[m.experiment == "hemisphere"].head(1).index)
+        if a.smoke_models:
+            pick = [i for i in pick if m.loc[i, "model"] in a.smoke_models.split(",")]
         print(",".join(map(str, sorted(pick))))
         raise SystemExit
+    m.to_csv(a.out, index_label="task")
     print(m.groupby(["experiment", "mode"]).size().to_string())
     print(f"{len(m)} runs -> {a.out}  (sbatch --array=0-{len(m) - 1}%N)")
