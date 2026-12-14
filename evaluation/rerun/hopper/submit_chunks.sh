@@ -15,12 +15,10 @@ mine() { squeue -h -r -u "$USER" -n ib-rerun | wc -l; }
 for start in $(seq 0 "$CHUNK" "$LAST"); do
   end=$(( start + CHUNK - 1 )); [ "$end" -gt "$LAST" ] && end=$LAST
   while [ "$(mine)" -gt "$CONC" ]; do sleep 300; done
-  until sbatch --array="$start-$end%$CONC" --mail-type=FAIL --mail-user="$MAIL" \
-        evaluation/rerun/hopper/run_array.slurm; do sleep 300; done
+  until sbatch --array="$start-$end%$CONC" --mail-type=FAIL --mail-user="$MAIL" evaluation/rerun/hopper/run_array.slurm; do sleep 300; done
   echo "$(date)  submitted $start-$end"
   sleep 60
 done
 while [ "$(mine)" -gt 0 ]; do sleep 300; done
-sbatch --partition=normal --time=00:01:00 --job-name=rerun-done \
-       --mail-type=END --mail-user="$MAIL" --wrap="true"
+sbatch --partition=normal --time=00:01:00 --job-name=rerun-done --mail-type=END --mail-user="$MAIL" --wrap="true"
 echo "$(date)  all runs finished"
