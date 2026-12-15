@@ -232,6 +232,37 @@ FT, test macro-F1 at each share of training labels:
 - **Reading:** the models use context, and size matters most where context is not
   distinctive.
 
+### 3.7 SatlasPretrain overlap audit (R2#3; done before the rerun)
+
+**Question:** do our assets appear as labelled objects in SatlasPretrain, the data
+Satlas was pretrained on?
+
+**Method:**
+
+- **Code and outputs:** `evaluation/analysis/satlas_colocation/`, run on Hopper.
+  Results are in `results/SUMMARY.md`, `summary.csv` and `per_asset.csv`.
+- **Classes:** only the four with a strict 1:1 Satlas counterpart: airport, power
+  plant, solar farm, wastewater plant.
+- **Matching rule:** an asset matches if it lies within 500 m of a Satlas label
+  polygon of the same class (point-to-polygon distance). A power/solar cross-mapping
+  was also checked.
+
+**Findings:**
+
+- **Overall:** 1,906 of 3,346 audited assets (57.0%) match at 500 m; 1,846 of those
+  lie inside the polygon.
+- **By class:** airports 87.9%, wastewater 64.6%, solar farms 28.1%, power plants 22.8%.
+- **In Satlas training tiles:** 1,705 of the matches, which is 51.0% of the audited
+  assets and 9.1% of the whole 18,750-tile benchmark.
+- **Test split:** 309 of the 521 audited test assets match, 285 of them in Satlas
+  training tiles.
+- **Threshold sensitivity:** moving the threshold (250 m, 1 km, or the 600 m tile
+  box) changes the shares by at most 1.4 points.
+
+**Status:** the reviewer response is written and approved; the manuscript action
+was trimmed at the user's request. The follow-up in section 4, item 5(a), would test
+whether the overlap actually inflates Satlas's scores. It needs no GPU.
+
 ## 4. Caveats and open items
 
 1. **Random-init ViT-L is being rerun** (19 runs, DeiT recipe) on Hopper. Under the
