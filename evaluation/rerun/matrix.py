@@ -71,10 +71,20 @@ if __name__ == "__main__":
                    help="print the rows for a smoke test: the first FT run of every (experiment, model), "
                         "one LP run per track, and one hemisphere run (matrix.csv is not rewritten)")
     p.add_argument("--smoke-models", default=None, help="comma list: limit --smoke-indices to these models")
+    p.add_argument("--where", default=None,
+                   help="print the indices of rows matching col=value[,col=value...] (e.g. model=vitl_scratch,mode=ft) "
+                        "from the matrix.csv already written, for resubmitting a subset")
     a = p.parse_args()
     m = build(tuple(a.fraction_modes.split(",")),
               a.fraction_models.split(",") if a.fraction_models else None,
               tuple(a.include.split(",")))
+    if a.where:
+        m = pd.read_csv(a.out, index_col="task")
+        for cond in a.where.split(","):
+            col, val = cond.split("=")
+            m = m[m[col].astype(str) == val]
+        print(",".join(map(str, m.index)))
+        raise SystemExit
     if a.smoke_indices:                            # indices into the matrix.csv already written
         m = pd.read_csv(a.out, index_col="task")
         main = m[m.experiment.isin(["native", "rgb"])]

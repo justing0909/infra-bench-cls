@@ -17,8 +17,13 @@ Recipes are the v1 notebooks' (evaluation/<model>/{lp,ft}_1.0x.ipynb):
                 cosine schedule with 5% linear warmup, 25 epochs, batch 16
   ft, swin/cnn  AdamW 1e-4 uniform, wd 1e-4, cosine with 500-step warmup
                 (Satlas's published recipe; also used for ImageNet ResNet-50)
-  ft, scratch   randomly initialised baselines: AdamW 1e-3, wd 1e-4, cosine with
-                5% warmup (the v1 ResNet-18 baseline's LR)
+  ft, scratch   randomly initialised CNN (ResNet-50): AdamW 1e-3, wd 1e-4, cosine
+                with 5% warmup (the v1 ResNet-18 baseline's LR)
+  ft, scratch   randomly initialised ViT-L: DeiT's from-scratch convention (Touvron
+      ViT       et al. 2021), AdamW at 5e-4 x batch/512, wd 0.05, cosine with 5%
+                warmup, no layer decay; DeiT's heavier augmentation is not adopted
+                (augmentation is shared across all models). Replaced the CNN recipe
+                above, under which ViT-L did not train (2026-12-15).
 All: class-weighted cross-entropy (inverse frequency, capped at 10); the epoch
 with the best validation macro-F1 is kept and evaluated on the test set(s).
 On GPU every forward pass runs under bfloat16 autocast (weights and optimizer
@@ -51,7 +56,8 @@ LP = dict(epochs=25, batch=16, lr=1e-3, wd=1e-4)
 FT = {"vit": dict(epochs=25, batch=16, base_lr=6e-5, head_lr=1e-3, gamma=0.75, wd=0.05, warmup=0.05),
       "swin": dict(epochs=25, batch=16, lr=1e-4, wd=1e-4, warmup_steps=500),
       "cnn": dict(epochs=25, batch=16, lr=1e-4, wd=1e-4, warmup_steps=500),
-      "scratch": dict(epochs=25, batch=16, lr=1e-3, wd=1e-4, warmup=0.05)}
+      "scratch": dict(epochs=25, batch=16, lr=1e-3, wd=1e-4, warmup=0.05),
+      "scratch_vit": dict(epochs=25, batch=16, lr=5e-4 * 16 / 512, wd=0.05, warmup=0.05)}
 WEIGHT_CAP = 10.0
 
 
@@ -159,7 +165,9 @@ def main(a):
                           pin_memory=device.type == "cuda", persistent_workers=a.workers > 0)
 
     model = build_model(a.model, a.track, len(names), croma_weights=a.croma_weights).to(device)
-    family = "scratch" if scratch else model.backbone.family
+    family = model.backbone.family
+    if scratch:
+        family = "scratch_vit" if family == "vit" else "scratch"
     weights = class_weights([lab[i] for i in sp["train"]], len(names)).to(device)
     criterion = nn.CrossEntropyLoss(weight=weights)
     test_sets = [k for k in sp if k.startswith("test")]
@@ -258,7 +266,7 @@ def main(a):
     state = torch.load(out / "best.pt", map_location=device)
     (model.head if a.mode == "lp" else model).load_state_dict(state)
     model.eval()
-    result = {"run": run_name(a), "args": vars(a), "classes": names, "best_epoch": best[1],
+    result = {"run": run_name(a), "args": vars(a), "recipe": family if a.mode == "ft" else "lp", "classes": names, "best_epoch": best[1],
               "best_val_macro_f1": best[0], "history": history, "n_train": len(sp["train"])}
     for split in test_sets + ["val"]:
         idx, y, p = predict(eval_fn, eval_loaders[split], device, a.precision)
