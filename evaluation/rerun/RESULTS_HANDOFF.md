@@ -1,4 +1,4 @@
-# Revision rerun: what the compute showed (handoff, 2026-12-15)
+# Revision rerun: what the compute showed (handoff, 2026-12-15; ViT-L rerun included)
 
 For whoever picks up the Infra-Bench CLS revision (journal: Big Earth Data) from here.
 This summarises the model rerun done for the reviewer response: what was run, where
@@ -9,7 +9,8 @@ macro-F1 unless stated, mean over 3 seeds.
 
 All 296 GPU runs in `evaluation/rerun/matrix.csv` finished on GMU Hopper (A100
 3g.40gb slices, bf16 autocast), plus 16 AlphaEarth linear-probe runs done locally
-on CPU. Every run was checked: full 25 epochs, complete test sets, 11 classes.
+on CPU. The 19 random-init ViT-L fine-tuning runs were then redone under the DeiT
+recipe (section 4, item 1); the results folder holds the new ones. Every run was checked: full 25 epochs, complete test sets, 11 classes.
 
 **Data and labels.** 18,738 tiles (the 18,750 v1 tiles minus 12 cable landing
 stations that OSM tags as data centres; the exclusion list is private, in
@@ -43,8 +44,10 @@ epoch. FT recipes follow each architecture family's published convention:
 - ViT foundation models: AdamW 6e-5 with layer-wise decay 0.75, head 1e-3, wd 0.05, 5% warmup + cosine.
 - Swin (Satlas) and ImageNet ResNet-50: AdamW 1e-4 uniform, wd 1e-4, 500-step warmup.
 - Random-init ResNet-50: AdamW 1e-3, wd 1e-4, 5% warmup.
-- Random-init ViT-L: DeiT's from-scratch convention, 5e-4 x batch/512 (1.56e-5), wd 0.05.
-  This replaced the CNN recipe, under which ViT-L did not train. See section 4.
+- Random-init ViT-L: DeiT's from-scratch convention, 5e-4 x batch/512 (1.56e-5), wd 0.05,
+  5% warmup, no layer decay. DeiT's heavier augmentation was not adopted, because
+  augmentation is shared across all models. This replaced the CNN recipe, under
+  which ViT-L did not train. See section 4.
 
 **Preprocessing bugs fixed for the rerun** (found by the input audit,
 `evaluation/analysis/model_inputs.md`):
@@ -86,7 +89,7 @@ re-fetched from the same pinned scenes.
 | ResNet-50 ImageNet | – | – | 0.482 | 0.309 |
 | ViT-L ImageNet | – | – | 0.416 | 0.299 |
 | ResNet-50 random init | 0.359 | 0.097 | 0.257 | 0.105 |
-| ViT-L random init | 0.128 (superseded) | 0.246 | 0.099 (superseded) | 0.166 |
+| ViT-L random init | 0.358 ± 0.019 | 0.246 | 0.223 ± 0.001 | 0.166 |
 
 \* DINOv3's native input is RGB, so its RGB entries are its native runs; the
 duplicate RGB runs were dropped. Full table with SDs and accuracy:
@@ -107,11 +110,12 @@ Gain from own inputs over RGB-only (native − RGB):
 | OlmoEarth | +0.20 | +0.12 |
 | Satlas S2 | +0.11 | +0.10 |
 | Prithvi | +0.06 | +0.10 |
+| ViT-L random init | +0.14 | +0.08 |
 | ResNet-50 random init | +0.10 | −0.01 |
 
 All models see the same 10 m pixels, so this is bands (plus each model's own
-scaling), not resolution. Even a from-scratch ResNet-50 gains +0.10 when fine-tuned,
-so the extra bands carry real signal.
+scaling), not resolution. Even the from-scratch baselines gain when fine-tuned
+(ViT-L +0.14, ResNet-50 +0.10), so the extra bands carry real signal for any model.
 
 ### 3.3 EO pretraining buys little on the same RGB pixels
 
@@ -125,7 +129,12 @@ Gain over ViT-L ImageNet, both on RGB:
 | ResNet-50 ImageNet | +0.07 | +0.01 |
 | OlmoEarth | +0.02 | −0.09 |
 | CROMA | −0.08 | −0.08 |
+| ResNet-50 random init | −0.16 | −0.19 |
+| ViT-L random init | −0.19 | −0.13 |
 
+- **ImageNet pretraining itself is worth +0.19** on the same ViT-L architecture
+  (0.416 vs 0.223 from scratch, RGB fine-tuning). So pretraining clearly helps;
+  what doesn't help much is EO-specific pretraining over generic pretraining.
 - **On RGB fine-tuning,** an ImageNet ResNet-50 (0.482) beats OlmoEarth (0.435) and CROMA (0.338).
 - **On RGB linear probing,** both ImageNet baselines beat every EO model; only DINOv3 beats them.
 
@@ -160,6 +169,7 @@ FT, test macro-F1 at each share of training labels:
 | Prithvi | 0.331 | 0.432 | 0.515 | 0.480 | 0.552 |
 | ResNet-50 random init | 0.201 | 0.271 | 0.309 | 0.318 | 0.359 |
 | Satlas S1 | 0.245 | 0.275 | 0.309 | 0.301 | 0.337 |
+| ViT-L random init | 0.210 | 0.261 | 0.327 | 0.323 | 0.358 |
 
 - **Low labels:** Satlas S2 holds up best at 10%.
 - **Full labels:** the top three converge by 100%.
@@ -179,6 +189,7 @@ FT, test macro-F1 at each share of training labels:
 | Prithvi | 0.458 | 0.387 | −0.07 |
 | ResNet-50 random init | 0.420 | 0.255 | −0.17 |
 | Satlas S1 | 0.317 | 0.249 | −0.07 |
+| ViT-L random init | 0.359 | 0.219 | −0.14 |
 | AlphaEarth (LP) | 0.265 | 0.162 | −0.10 |
 
 - **Every model drops.**
@@ -265,15 +276,16 @@ whether the overlap actually inflates Satlas's scores. It needs no GPU.
 
 ## 4. Caveats and open items
 
-1. **Random-init ViT-L is being rerun** (19 runs, DeiT recipe) on Hopper. Under the
-   CNN recipe it did not train (FT 0.128, below its own LP). When results return:
-   - on Hopper, tar the 19 `~/infrabench_rerun_results/vitl_scratch__*__ft__*` folders;
-   - locally, move the old folders to a `superseded/` folder (keep them as a record);
-   - unpack the new ones and rerun `summarize` and `plot_results`.
-
-   This affects the main table, the fraction curves, the hemisphere chart and the
-   gains chart. The ViT-L numbers in this document are the superseded ones. The old
-   results on Hopper are in `~/infrabench_rerun_results_superseded/`.
+1. **Random-init ViT-L was rerun under the DeiT recipe** (19 runs, done
+   2026-12-15). Under the shared CNN recipe (AdamW 1e-3) it did not train:
+   FT 0.128 native and 0.099 RGB, below its own LP. Under DeiT's convention it
+   reaches 0.358 native and 0.223 RGB, on par with the from-scratch ResNet-50
+   (0.359 / 0.257).
+   - **Old runs kept as a record:** locally in
+     `evaluation/rerun/results/superseded/vitl_scratch_cnn_recipe/`, and on Hopper in
+     `~/infrabench_rerun_results_superseded/`.
+   - **For the methods:** state the recipe rule (each family's published convention)
+     The first run's CNN recipe can go in a footnote or the supplement if wanted.
 2. **AlphaEarth's LP is not fully converged** under the shared recipe. Its 64-D
    inputs are small-valued, and a plain logistic regression reaches 0.29 against
    0.23. Keep the shared recipe and mention this as a sensitivity check.
@@ -288,8 +300,8 @@ whether the overlap actually inflates Satlas's scores. It needs no GPU.
      other models. Use `evaluation/analysis/satlas_colocation/results/per_asset.csv`.
    - (b) Re-score every model on the screened labels: 715 labels differ from OSM;
      the `screened_label` column is in `data/label_review/label_status_v1.csv`.
-6. **Git state:** commits up to `111741f` are pushed. `16083de` and `ed9dc2f`
-   (plotting changes) are local. Ask the user before pushing.
+6. **Git state:** commits up to `111741f` are pushed; everything after that is
+   local. Check `git status -sb` and ask the user before pushing.
 7. **Prose edits come next.** The reviewer comments file is not in the repo; ask the
    user for it. The user wants every comment edited in one pass. The R2#3 (Satlas
    overlap) response has already been written and approved.

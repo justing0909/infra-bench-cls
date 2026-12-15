@@ -357,7 +357,7 @@ def gains(d: pd.DataFrame) -> None:
     fig.text(0.01, 0.01,
              "Left: all models see the same 10 m pixels; own inputs add bands and each model's own scaling.\n"
              "Right: DINOv3 is web-image pretraining, not EO; the other FMs are EO-pretrained. "
-             "Random-init ViT-L results will change with the DeiT-recipe rerun.",
+             "Random-init ViT-L uses DeiT's from-scratch recipe.",
              color=INK2, fontsize=8.3)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(FIG / "9_gains.png")

@@ -9,5 +9,5 @@ Train on the Western hemisphere (North, Central, South America), early-stop on i
 | OlmoEarth | FT | 0.540 | 0.353 | -0.187 | 0.417 | 0.589 | 0.439 |
 | DINOv3 | FT | 0.579 | 0.452 | -0.127 | 0.502 | 0.614 | 0.565 |
 | AlphaEarth | LP | 0.265 | 0.162 | -0.102 | 0.198 | 0.336 | 0.240 |
-| ViT-L (random init) | FT | 0.146 | 0.110 | -0.036 | 0.135 | 0.242 | 0.219 |
+| ViT-L (random init) | FT | 0.359 | 0.219 | -0.140 | 0.246 | 0.418 | 0.319 |
 | ResNet-50 (random init) | FT | 0.420 | 0.255 | -0.165 | 0.285 | 0.392 | 0.296 |
