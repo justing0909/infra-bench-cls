@@ -1,0 +1,274 @@
+{
+ "run": "dinov3__native__lp__main__f0.5__sub2__seed314",
+ "args": {
+  "model": "dinov3",
+  "track": "native",
+  "mode": "lp",
+  "design": "main",
+  "fraction": 0.5,
+  "subsample_seed": 2,
+  "seed": 314,
+  "label_col": "asset_type",
+  "out": "/scratch/jguthri5/infrabench_rerun/runs",
+  "epochs": null,
+  "limit": null,
+  "workers": 6,
+  "device": null,
+  "precision": "bf16",
+  "croma_weights": "/home/jguthri5/.cache/infrabench_rerun/croma/CROMA_base.pt"
+ },
+ "classes": [
+  "energy.generation.power_plant",
+  "energy.generation.solar_farm",
+  "energy.generation.wind_farm",
+  "energy.substation",
+  "telecom.data_center",
+  "transport.airport",
+  "transport.port_terminal",
+  "transport.train_station",
+  "water.storage_tank",
+  "water.treatment.plant",
+  "water.wastewater.plant"
+ ],
+ "best_epoch": 18,
+ "best_val_macro_f1": 0.3289308248329664,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss": 1.7291588582333237,
+   "val_macro_f1": 0.246223386524756,
+   "val_acc": 0.3256140350877193,
+   "seconds": 0.4993622303009033,
+   "peak_gb": 1.21
+  },
+  {
+   "epoch": 1,
+   "train_loss": 1.4532734058289107,
+   "val_macro_f1": 0.2644293577077159,
+   "val_acc": 0.34385964912280703,
+   "seconds": 0.37477707862854004,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 2,
+   "train_loss": 1.3640347900431466,
+   "val_macro_f1": 0.30278868535879183,
+   "val_acc": 0.42280701754385963,
+   "seconds": 0.3682994842529297,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 3,
+   "train_loss": 1.315418620691565,
+   "val_macro_f1": 0.3115905809488739,
+   "val_acc": 0.3849122807017544,
+   "seconds": 0.3698554039001465,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.2645276117558215,
+   "val_macro_f1": 0.2864124546637465,
+   "val_acc": 0.3705263157894737,
+   "seconds": 0.3767075538635254,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.2339857953445887,
+   "val_macro_f1": 0.30365036673439544,
+   "val_acc": 0.40771929824561404,
+   "seconds": 0.37811946868896484,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 6,
+   "train_loss": 1.2108373506676717,
+   "val_macro_f1": 0.3002163515214477,
+   "val_acc": 0.4340350877192982,
+   "seconds": 0.374251127243042,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 7,
+   "train_loss": 1.172176908046399,
+   "val_macro_f1": 0.28492962295120655,
+   "val_acc": 0.35929824561403506,
+   "seconds": 0.3734548091888428,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 8,
+   "train_loss": 1.169243678473376,
+   "val_macro_f1": 0.3173630578773484,
+   "val_acc": 0.4442105263157895,
+   "seconds": 0.3726232051849365,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 9,
+   "train_loss": 1.1455987977048023,
+   "val_macro_f1": 0.2897101411151802,
+   "val_acc": 0.3740350877192982,
+   "seconds": 0.370589017868042,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 10,
+   "train_loss": 1.1323216866921781,
+   "val_macro_f1": 0.30473955205199,
+   "val_acc": 0.4,
+   "seconds": 0.37198376655578613,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 11,
+   "train_loss": 1.119202951930575,
+   "val_macro_f1": 0.30856199103043347,
+   "val_acc": 0.3936842105263158,
+   "seconds": 0.37304186820983887,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 12,
+   "train_loss": 1.0913525782947184,
+   "val_macro_f1": 0.2961512387288019,
+   "val_acc": 0.3929824561403509,
+   "seconds": 0.37540674209594727,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 13,
+   "train_loss": 1.0807259720777218,
+   "val_macro_f1": 0.3216245554404977,
+   "val_acc": 0.4343859649122807,
+   "seconds": 0.37491798400878906,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 14,
+   "train_loss": 1.0825395028355582,
+   "val_macro_f1": 0.290650459380682,
+   "val_acc": 0.38701754385964915,
+   "seconds": 0.3658943176269531,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 15,
+   "train_loss": 1.063164652177922,
+   "val_macro_f1": 0.3104872673350951,
+   "val_acc": 0.40596491228070175,
+   "seconds": 0.37285661697387695,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 16,
+   "train_loss": 1.0676127894732812,
+   "val_macro_f1": 0.300715406494866,
+   "val_acc": 0.4126315789473684,
+   "seconds": 0.3754231929779053,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 17,
+   "train_loss": 1.0446898200235515,
+   "val_macro_f1": 0.2688885455784151,
+   "val_acc": 0.3389473684210526,
+   "seconds": 0.380220890045166,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 18,
+   "train_loss": 1.0605882141487282,
+   "val_macro_f1": 0.3289308248329664,
+   "val_acc": 0.44666666666666666,
+   "seconds": 0.37468934059143066,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 19,
+   "train_loss": 1.041262274471836,
+   "val_macro_f1": 0.3050468128348356,
+   "val_acc": 0.4049122807017544,
+   "seconds": 0.388380765914917,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 20,
+   "train_loss": 1.0296250856334772,
+   "val_macro_f1": 0.2895140195866586,
+   "val_acc": 0.3466666666666667,
+   "seconds": 0.37127137184143066,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 21,
+   "train_loss": 1.0306952166316632,
+   "val_macro_f1": 0.3127404179096445,
+   "val_acc": 0.4192982456140351,
+   "seconds": 0.37290287017822266,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 22,
+   "train_loss": 1.0248446386864734,
+   "val_macro_f1": 0.3093256469280045,
+   "val_acc": 0.4150877192982456,
+   "seconds": 0.37079381942749023,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 23,
+   "train_loss": 1.0057659722060084,
+   "val_macro_f1": 0.29740537310187903,
+   "val_acc": 0.4105263157894737,
+   "seconds": 0.37091922760009766,
+   "peak_gb": 1.18
+  },
+  {
+   "epoch": 24,
+   "train_loss": 1.0098047860721158,
+   "val_macro_f1": 0.31710857509326823,
+   "val_acc": 0.43649122807017543,
+   "seconds": 0.3710658550262451,
+   "peak_gb": 1.18
+  }
+ ],
+ "n_train": 6538,
+ "test": {
+  "n": 2812,
+  "macro_f1": 0.33179181882323505,
+  "acc": 0.441678520625889,
+  "per_class_f1": {
+   "energy.generation.power_plant": 0.2153846153846154,
+   "energy.generation.solar_farm": 0.34517766497461927,
+   "energy.generation.wind_farm": 0.0,
+   "energy.substation": 0.39389067524115756,
+   "telecom.data_center": 0.47719298245614034,
+   "transport.airport": 0.75177304964539,
+   "transport.port_terminal": 0.0,
+   "transport.train_station": 0.5980066445182725,
+   "water.storage_tank": 0.4134520276953511,
+   "water.treatment.plant": 0.1076923076923077,
+   "water.wastewater.plant": 0.34714003944773175
+  }
+ },
+ "val": {
+  "n": 2850,
+  "macro_f1": 0.3289308248329664,
+  "acc": 0.44666666666666666,
+  "per_class_f1": {
+   "energy.generation.power_plant": 0.2783882783882784,
+   "energy.generation.solar_farm": 0.3644859813084112,
+   "energy.generation.wind_farm": 0.0,
+   "energy.substation": 0.343804537521815,
+   "telecom.data_center": 0.2857142857142857,
+   "transport.airport": 0.7732558139534884,
+   "transport.port_terminal": 0.0,
+   "transport.train_station": 0.6264744429882044,
+   "water.storage_tank": 0.44175209692451073,
+   "water.treatment.plant": 0.13636363636363635,
+   "water.wastewater.plant": 0.368
+  }
+ }
+}
