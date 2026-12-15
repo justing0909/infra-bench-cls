@@ -285,6 +285,85 @@ def footprint(d: pd.DataFrame) -> None:
     plt.close(fig)
 
 
+
+def confusion(d: pd.DataFrame) -> None:
+    """row-normalised confusion matrix, pooled over the 6 FMs x 3 seeds (native, FT)."""
+    p = pd.concat([predictions(m) for m in FM_NATIVE])
+    classes = sorted(SHORT, key=lambda c: list(SHORT).index(c))
+    cm = pd.crosstab(p.true, p.pred).reindex(index=classes, columns=classes, fill_value=0).to_numpy(float)
+    n_true = test_assets().label.value_counts()
+    cm = cm / cm.sum(axis=1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(9.5, 8))
+    im = ax.imshow(cm, cmap="Blues", vmin=0, vmax=1)
+    for i in range(len(classes)):
+        for j in range(len(classes)):
+            v = cm[i, j]
+            if v >= 0.005:
+                ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7.5,
+                        color="white" if v > 0.6 else INK)
+    ax.set_xticks(range(len(classes)), [SHORT[c] for c in classes], rotation=40, ha="right")
+    ax.set_yticks(range(len(classes)), [f"{SHORT[c]} (n={n_true.get(c, 0)})" for c in classes])
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("True (n = test tiles)")
+    ax.grid(False)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02, label="Share of the true class")
+    ax.set_title("Confusion, fine-tuned on own inputs, pooled over 6 FMs × 3 seeds\n(rows sum to 1; diagonal = recall)",
+                 loc="left", color=INK, fontweight="bold", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(FIG / "8_confusion.png")
+    plt.close(fig)
+
+
+def gains(d: pd.DataFrame) -> None:
+    """(a) own inputs vs RGB-only, per model; (b) on RGB, each model vs ViT-L pretrained on ImageNet."""
+    full = d[(d.design == "main") & (d.fraction == 1.0)]
+    g = full.groupby(["model", "track", "mode"]).f1.agg(["mean", "std"])
+
+    def diff(a, b):
+        if a not in g.index or b not in g.index:
+            return np.nan, np.nan
+        return g.loc[a, "mean"] - g.loc[b, "mean"], np.hypot(g.loc[a, "std"], g.loc[b, "std"])
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.4))
+    panels = [
+        (axes[0], ["olmoearth", "satlas_s2", "croma", "prithvi", "rn50_scratch", "vitl_scratch"],
+         lambda m, mode: diff((m, "native", mode), (m, "rgb", mode)),
+         "Gain from own inputs over RGB-only", "Own-input F1 − RGB-only F1", (-0.1, 0.32)),
+        (axes[1], ["dinov3", "satlas_s2", "prithvi", "olmoearth", "croma", "rn50_imagenet", "rn50_scratch", "vitl_scratch"],
+         lambda m, mode: diff((m, "rgb", mode), ("vitl_imagenet", "rgb", mode)),
+         "RGB inputs: gain over ViT-L (ImageNet)", "RGB F1 − ViT-L ImageNet RGB F1", (-0.42, 0.32)),
+    ]
+    for ax, models, fn, title, xlabel, xlim in panels:
+        y = np.arange(len(models))[::-1]
+        for off, mode, color, label in ((0.2, "ft", NATIVE, "Fine-tuning"), (-0.2, "lp", RGB, "Linear probe")):
+            vals = [fn(m, mode) for m in models]
+            mean = [v[0] for v in vals]; sd = [v[1] for v in vals]
+            ax.barh(y + off, mean, height=0.38, color=color, label=label, edgecolor="white", linewidth=1)
+            ax.errorbar(mean, y + off, xerr=np.nan_to_num(sd), fmt="none", ecolor=INK, elinewidth=0.8, capsize=2)
+            for yi, mv, sv in zip(y + off, mean, np.nan_to_num(sd)):
+                if not np.isnan(mv):
+                    end = mv + sv if mv >= 0 else mv - sv
+                    ax.annotate(f"{mv:+.2f}", (end, yi), xytext=(4 if mv >= 0 else -4, 0), textcoords="offset points",
+                                ha="left" if mv >= 0 else "right", va="center", fontsize=7.5, color=INK2)
+        ax.axvline(0, color=INK2, lw=1)
+        ax.set_yticks(y, [NAMES[m] for m in models])
+        ax.set_xlim(*xlim)
+        ax.set_xlabel(xlabel + "  (± combined SD)")
+        ax.set_title(title, loc="left", color=INK, fontweight="bold")
+        ax.grid(axis="y", visible=False)
+    axes[1].legend(loc="lower right", fontsize=8.5)
+    fig.text(0.01, 0.01,
+             "Left: all models see the same 10 m pixels; own inputs add bands and each model's own scaling.\n"
+             "Right: DINOv3 is web-image pretraining, not EO; the other FMs are EO-pretrained. "
+             "Random-init ViT-L results will change with the DeiT-recipe rerun.",
+             color=INK2, fontsize=8.3)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(FIG / "9_gains.png")
+    plt.close(fig)
+
+
 def main() -> None:
     FIG.mkdir(parents=True, exist_ok=True)
     d = pd.read_csv(TABLES / "all_runs.csv")
@@ -295,6 +374,8 @@ def main() -> None:
     per_class(d)
     breakdowns(d)
     footprint(d)
+    confusion(d)
+    gains(d)
     print("figures ->", FIG)
 
 
